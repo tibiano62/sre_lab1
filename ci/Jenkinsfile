@@ -1,0 +1,37 @@
+pipeline {
+  agent any
+  environment {
+    DOCKERHUB_USER = credentials('dockerhub-creds_USR')
+    DOCKERHUB_PASS = credentials('dockerhub-creds_PSW')
+    REGISTRY = "docker.io/your-dockerhub-user"
+  }
+  stages {
+    stage('Checkout') {
+      steps { checkout scm }
+    }
+    stage('Build images') {
+      steps {
+        sh '''
+          docker login -u "$DOCKERHUB_USER" -p "$DOCKERHUB_PASS"
+          docker build -t $REGISTRY/lab-frontend:1.0.0 ./app/frontend
+          docker push $REGISTRY/lab-frontend:1.0.0
+          docker build -t $REGISTRY/lab-api:1.0.0 ./app/api
+          docker push $REGISTRY/lab-api:1.0.0
+        '''
+      }
+    }
+    stage('Deploy to K8s') {
+      steps {
+        withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+          sh '''
+            export KUBECONFIG=$KUBECONFIG
+            kubectl -n app set image deployment/frontend nginx=$REGISTRY/lab-frontend:1.0.0 --record=true || true
+            kubectl -n app set image deployment/api api=$REGISTRY/lab-api:1.0.0 --record=true || true
+            kubectl rollout status deployment/frontend -n app
+            kubectl rollout status deployment/api -n app
+          '''
+        }
+      }
+    }
+  }
+}

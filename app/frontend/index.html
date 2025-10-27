@@ -1,0 +1,11 @@
+<!doctype html>
+<html>
+  <body>
+    <h1>Frontend OK</h1>
+    <p>API health: <span id="h">checking...</span></p>
+    <script>
+      fetch('/api/health').then(r=>r.json()).then(j=>{document.getElementById('h').textContent=j.status})
+        .catch(()=>document.getElementById('h').textContent='down');
+    </script>
+  </body>
+</html>
